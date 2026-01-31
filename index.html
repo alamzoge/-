@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Egypt Tour | رحلة عبر التاريخ</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Cinzel:wght@500;700&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        :root {
+            --gold: #cfb53b;
+            --dark-blue: #1a237e;
+            --bg-color: #f4e4bc;
+            --text-color: #4b3621;
+            --card-bg: #fdf5e6;
+            --main-font: 'Cairo', sans-serif; 
+            --title-font: 'Cinzel', serif;
+        }
+
+        body.dark-mode {
+            --bg-color: #121212;
+            --text-color: #e0dcd3;
+            --card-bg: #1e1e1e;
+            --gold: #d4af37;
+            --dark-blue: #000000;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: var(--main-font);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            transition: background-color 0.5s ease;
+        }
+
+        /* Splash Screen */
+        #splash {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000 url('https://upload.wikimedia.org/wikipedia/commons/e/e3/Kheops-Pyramid.jpg') center/cover no-repeat;
+            z-index: 9999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 1s ease;
+        }
+        #splash::before { content:''; position:absolute; inset:0; background: rgba(0,0,0,0.85); }
+        .splash-content { position: relative; z-index: 2; text-align: center; color: var(--gold); }
+        .btn-enter {
+            padding: 15px 60px; border: 2px solid var(--gold); background: rgba(0,0,0,0.5);
+            color: var(--gold); font-size: 1.5rem; cursor: pointer; margin-top: 30px;
+            font-family: var(--title-font); transition: 0.3s; text-transform: uppercase;
+        }
+        .btn-enter:hover { background: var(--gold); color: #000; box-shadow: 0 0 30px var(--gold); }
+
+        /* Header */
+        header {
+            position: absolute; top: 0; left: 0; width: 100%; height: 60px;
+            background: var(--dark-blue); display: flex; align-items: center; justify-content: space-between;
+            padding: 0 20px; border-bottom: 3px solid var(--gold); z-index: 2000;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+        }
+        
+        .header-left, .header-right { display: flex; align-items: center; gap: 15px; }
+        .burger-icon { color: var(--gold); font-size: 1.5rem; cursor: pointer; transition: 0.3s; }
+        .burger-icon:hover { transform: scale(1.1); color: #fff; }
+
+        /* Map */
+        #map-container { position: absolute; top: 60px; bottom: 0; left: 0; right: 0; z-index: 1; }
+        #map { width: 100%; height: 100%; background: #eaddcf; }
+        .leaflet-tile-pane { filter: none; } 
+        body.dark-mode .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.8); }
+
+        /* Side Menus */
+        .side-menu {
+            position: fixed; top: 60px; bottom: 0; width: 300px; background: var(--card-bg);
+            z-index: 4000; box-shadow: 0 0 30px rgba(0,0,0,0.5); padding: 20px;
+            border-left: 2px solid var(--gold); border-right: 2px solid var(--gold);
+            transition: transform 0.4s ease; transform: translateX(150%);
+            overflow-y: auto;
+        }
+        .side-menu.active { transform: translateX(0) !important; }
+        
+        html[dir="rtl"] #filter-menu { right: 0; transform: translateX(100%); border-left: 2px solid var(--gold); border-right: none;}
+        html[dir="rtl"] #fav-menu { left: 0; transform: translateX(-100%); border-right: 2px solid var(--gold); border-left: none;}
+        html[dir="ltr"] #filter-menu { left: 0; transform: translateX(-100%); border-right: 2px solid var(--gold); border-left: none;}
+        html[dir="ltr"] #fav-menu { right: 0; transform: translateX(100%); border-left: 2px solid var(--gold); border-right: none;}
+
+        .menu-title { color: var(--gold); border-bottom: 1px solid var(--gold); padding-bottom: 10px; margin-bottom: 20px; font-family: var(--title-font); }
+        .filter-btn {
+            display: block; width: 100%; padding: 12px; margin-bottom: 10px;
+            background: transparent; border: 1px solid var(--gold); color: var(--text-color);
+            cursor: pointer; transition: 0.3s; text-align: start;
+        }
+        .filter-btn:hover, .filter-btn.active { background: var(--gold); color: #000; font-weight: bold; }
+        
+        .fav-item { 
+            display: flex; justify-content: space-between; align-items: center; 
+            padding: 10px; background: rgba(0,0,0,0.05); margin-bottom: 8px; border-radius: 5px; cursor: pointer;
+        }
+        .fav-item:hover { background: rgba(207, 181, 59, 0.2); }
+        .remove-fav { color: #c0392b; cursor: pointer; padding: 5px; }
+
+        /* Main Details Panel */
+        #details-panel {
+            position: fixed; top: 60px; bottom: 0; width: 400px; max-width: 90%;
+            background: var(--card-bg); z-index: 5000;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+            overflow-y: auto; border: 4px solid var(--gold); border-top: none; border-bottom: none;
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            transform: translateX(120%); 
+        }
+        html[dir="rtl"] #details-panel { left: 0; transform: translateX(-120%); }
+        html[dir="ltr"] #details-panel { right: 0; transform: translateX(120%); }
+        #details-panel.active { transform: translateX(0) !important; }
+
+        .panel-cover { width: 100%; height: 250px; object-fit: cover; display: block; position: relative;}
+        
+        /* Favorite Button */
+        .fav-toggle {
+            position: absolute; bottom: -25px; right: 20px; width: 50px; height: 50px;
+            background: var(--dark-blue); border: 2px solid var(--gold); border-radius: 50%;
+            color: #fff; display: flex; justify-content: center; align-items: center; font-size: 1.5rem;
+            cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.3); transition: 0.3s; z-index: 10;
+        }
+        .fav-toggle.is-fav { background: #c0392b; color: white; border-color: #fff; }
+        
+        /* NEW Navigation Button */
+        .nav-toggle {
+            position: absolute; bottom: -25px; right: 80px; width: 50px; height: 50px;
+            background: var(--dark-blue); border: 2px solid var(--gold); border-radius: 50%;
+            color: #fff; display: flex; justify-content: center; align-items: center; font-size: 1.5rem;
+            cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.3); transition: 0.3s; z-index: 10;
+        }
+        .nav-toggle:hover { background: var(--gold); color: #000; }
+
+        /* LTR Adjustments for Buttons */
+        html[dir="ltr"] .fav-toggle { left: 20px; right: auto; }
+        html[dir="ltr"] .nav-toggle { left: 80px; right: auto; }
+
+
+        /* Weather Widget */
+        .weather-widget {
+            background: rgba(26, 35, 126, 0.1); border: 1px solid var(--gold);
+            padding: 15px; border-radius: 10px; margin: 20px 0; display: flex; align-items: center; justify-content: space-between;
+        }
+        .weather-info { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; font-weight: bold; }
+
+        /* Ticket Prices Table Styles */
+        .ticket-section { margin-top: 15px; }
+        .ticket-btn {
+            width: 100%; padding: 12px; background: var(--dark-blue); color: #fff;
+            border: 1px solid var(--gold); border-radius: 5px; cursor: pointer;
+            font-family: var(--main-font); display: flex; justify-content: space-between; align-items: center;
+        }
+        .ticket-btn:hover { background: var(--gold); color: #000; }
+        .ticket-details { display: none; margin-top: 10px; animation: fadeIn 0.3s ease; }
+        .ticket-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        .ticket-table th, .ticket-table td { border: 1px solid var(--gold); padding: 8px; text-align: center; }
+        .ticket-table th { background: rgba(207, 181, 59, 0.3); color: var(--text-color); }
+        .ticket-table td { background: rgba(255, 255, 255, 0.05); }
+
+        @keyframes fadeIn { from {opacity:0; transform: translateY(-5px);} to {opacity:1; transform: translateY(0);} }
+
+        .gallery { display: flex; gap: 10px; overflow-x: auto; margin-top: 15px; padding-bottom: 10px; }
+        .gallery img {
+            width: 80px; height: 60px; object-fit: cover; border-radius: 5px; cursor: pointer;
+            border: 1px solid var(--gold); opacity: 0.6; transition: 0.2s; flex-shrink: 0;
+        }
+        .gallery img:hover { opacity: 1; transform: scale(1.1); }
+
+        /* Controls */
+        .controls { position: fixed; bottom: 30px; z-index: 1000; display: flex; gap: 15px; }
+        html[dir="rtl"] .controls { right: 30px; }
+        html[dir="ltr"] .controls { left: 30px; }
+
+        .ctrl-btn {
+            width: 50px; height: 50px; background: var(--dark-blue); color: var(--gold);
+            border-radius: 50%; border: 2px solid var(--gold);
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.4); font-size: 1.3rem; transition: 0.3s;
+        }
+        .ctrl-btn:hover { transform: scale(1.1); background: var(--gold); color: #000; }
+        
+        .marker-pin { font-size: 2.5rem; color: #c0392b; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.5)); transition: 0.3s; cursor: pointer; }
+        .marker-pin.cat-pharaonic { color: #cfb53b; }
+        .marker-pin.cat-islamic { color: #2ecc71; }
+        .marker-pin.cat-nature { color: #3498db; }
+        .marker-pin:hover { transform: scale(1.3); }
+
+    </style>
+</head>
+<body>
+
+    <audio id="bg-music" loop>
+        <source src="https://cdn.pixabay.com/audio/2022/08/02/audio_884fe92c21.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="splash">
+        <div class="splash-content">
+            <h1 style="font-size: 4rem; font-family: 'Cinzel', serif; margin-bottom: 10px;">مصر</h1>
+            <p style="font-size: 1.2rem; letter-spacing: 4px;" data-i18n="slogan">مهد الحضارات</p>
+            <button class="btn-enter" onclick="startApp()">
+                <i class="fas fa-play"></i> <span data-i18n="start_btn">ابدأ الرحلة</span>
+            </button>
+        </div>
+    </div>
+
+    <header>
+        <div class="header-right">
+            <i class="fas fa-bars burger-icon" onclick="toggleFilterMenu()"></i>
+            <div class="logo"><i class="fas fa-ankh" style="color:var(--gold)"></i> <span data-i18n="app_title" style="color:#fff; font-weight:bold;">مصر القديمة</span></div>
+        </div>
+        <div class="header-left">
+            <div class="burger-icon" onclick="toggleFavMenu()"><i class="fas fa-heart"></i></div>
+        </div>
+    </header>
+
+    <div id="filter-menu" class="side-menu">
+        <h3 class="menu-title" data-i18n="categories">التصنيفات</h3>
+        <button class="filter-btn active" onclick="filterMap('all', this)" data-i18n="cat_all">الكل</button>
+        <button class="filter-btn" onclick="filterMap('pharaonic', this)" data-i18n="cat_pharaonic">آثار فرعونية</button>
+        <button class="filter-btn" onclick="filterMap('islamic', this)" data-i18n="cat_islamic">آثار إسلامية</button>
+        <button class="filter-btn" onclick="filterMap('nature', this)" data-i18n="cat_nature">طبيعة وشواطئ</button>
+        <button class="filter-btn" onclick="filterMap('museum', this)" data-i18n="cat_museum">متاحف وقصور</button>
+        <br>
+        <button onclick="toggleFilterMenu()" style="width:100%; padding:10px; background:var(--dark-blue); color:white; border:none; cursor:pointer;" data-i18n="close">إغلاق</button>
+    </div>
+
+    <div id="fav-menu" class="side-menu">
+        <h3 class="menu-title" data-i18n="my_trip">رحلتي (المفضلة)</h3>
+        <div id="fav-list"></div>
+        <div style="text-align:center; margin-top:20px; color:#777;" id="no-favs" data-i18n="no_favs">لا توجد أماكن محفوظة</div>
+        <br>
+        <button onclick="toggleFavMenu()" style="width:100%; padding:10px; background:var(--dark-blue); color:white; border:none; cursor:pointer;" data-i18n="close">إغلاق</button>
+    </div>
+
+    <div id="map-container"><div id="map"></div></div>
+
+    <div id="details-panel">
+        <button class="ctrl-btn" style="position: absolute; top: 15px; width: 35px; height: 35px; z-index:10; background:rgba(0,0,0,0.6); border:none;" onclick="closePanel()">
+            <i class="fas fa-times" style="color:white; font-size: 1rem;"></i>
+        </button>
+        
+        <div style="position:relative;">
+            <img id="panel-img" class="panel-cover" src="" alt="View">
+            <div id="fav-btn" class="fav-toggle" onclick="toggleFavorite()"><i class="fas fa-heart"></i></div>
+            <div id="nav-btn" class="nav-toggle" onclick="openGoogleMaps()"><i class="fas fa-location-arrow"></i></div>
+        </div>
+
+        <div class="panel-content" style="padding:25px;">
+            <h2 id="panel-title" style="color: var(--text-color); margin-bottom: 10px;">العنوان</h2>
+            
+            <div class="weather-widget">
+                <span data-i18n="weather_now">الطقس الآن:</span>
+                <div class="weather-info">
+                    <i id="weather-icon" class="fas fa-sun" style="color:orange;"></i>
+                    <span id="weather-temp">--°C</span>
+                </div>
+            </div>
+
+            <div class="gallery" id="panel-gallery"></div>
+            <p id="panel-desc" style="line-height: 1.8; margin-top: 15px; opacity: 0.9; text-align: justify;">الوصف...</p>
+            <hr style="border: 0; border-top: 1px solid var(--gold); margin: 20px 0;">
+            
+            <div style="font-size: 0.9rem;">
+                <p><strong><i class="fas fa-clock"></i> <span data-i18n="open_time">مواعيد العمل:</span></strong> 09:00 - 17:00</p>
+                
+                <div class="ticket-section">
+                    <button class="ticket-btn" onclick="toggleTicketDetails()">
+                        <span><i class="fas fa-ticket-alt"></i> <span data-i18n="ticket_btn">تفاصيل أسعار التذاكر</span></span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                    <div id="ticket-details-box" class="ticket-details">
+                        <table class="ticket-table">
+                            <thead>
+                                <tr>
+                                    <th data-i18n="category">الفئة</th>
+                                    <th data-i18n="price">السعر</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ticket-table-body">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="ctrl-btn" onclick="toggleSettings()"><i class="fas fa-cog"></i></div>
+        <div class="ctrl-btn" onclick="toggleTheme()"><i class="fas fa-moon"></i></div>
+        <div class="ctrl-btn" onclick="toggleMusic()"><i class="fas fa-volume-up"></i></div>
+    </div>
+
+    <div id="settings-modal" style="position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); background:var(--card-bg); padding:30px; border:2px solid var(--gold); z-index:8000; display:none; border-radius:15px; width: 300px; box-shadow: 0 0 50px rgba(0,0,0,0.8);">
+        <h3 style="text-align:center; color: var(--gold);" data-i18n="settings">الإعدادات</h3>
+        <br>
+        <label data-i18n="lang_label">اللغة:</label>
+        <select onchange="changeLang(this.value)" style="width:100%; padding:10px; margin-top:5px; border-radius:5px; background:var(--bg-color); color:var(--text-color); border:1px solid var(--gold);">
+            <option value="ar">العربية</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+            <option value="it">Italiano</option>
+            <option value="ru">Русский</option>
+            <option value="zh">中文</option>
+            <option value="ja">日本語</option>
+        </select>
+        <br><br>
+        <button onclick="toggleSettings()" style="width:100%; padding:10px; background:var(--dark-blue); color:white; border:none; cursor:pointer;" data-i18n="close">إغلاق</button>
+    </div>
+
+    <script>
+        // === 1. Dictionary ===
+        const i18n = {
+            ar: { slogan: "مهد الحضارات", start_btn: "ابدأ الرحلة", app_title: "مصر القديمة", settings: "الإعدادات", lang_label: "اللغة:", close: "إغلاق", open_time: "مواعيد العمل:", weather_now: "الطقس الآن:", categories: "التصنيفات", cat_all: "الكل", cat_pharaonic: "آثار فرعونية", cat_islamic: "آثار إسلامية", cat_nature: "طبيعة وشواطئ", cat_museum: "متاحف", my_trip: "رحلتي (المفضلة)", no_favs: "لا توجد أماكن محفوظة", ticket_btn: "تفاصيل أسعار التذاكر", category: "الفئة", price: "السعر", type_for: "أجنبي", type_for_stu: "طالب أجنبي", type_egy: "مصري/عربي", type_egy_stu: "طالب مصري", font: "'Cairo', sans-serif" },
+            en: { slogan: "Cradle of Civilization", start_btn: "Start Tour", app_title: "Ancient Egypt", settings: "Settings", lang_label: "Language:", close: "Close", open_time: "Open:", weather_now: "Weather Now:", categories: "Categories", cat_all: "All", cat_pharaonic: "Pharaonic", cat_islamic: "Islamic", cat_nature: "Nature & Beach", cat_museum: "Museums", my_trip: "My Trip", no_favs: "No saved places", ticket_btn: "Ticket Prices", category: "Category", price: "Price", type_for: "Foreigner", type_for_stu: "Foreign Student", type_egy: "Egyptian/Arab", type_egy_stu: "Eg. Student", font: "'Cinzel', serif" },
+            fr: { slogan: "Berceau de la civilisation", start_btn: "Commencer", app_title: "Égypte Ancienne", settings: "Paramètres", lang_label: "Langue:", close: "Fermer", open_time: "Ouvert:", weather_now: "Météo:", categories: "Catégories", cat_all: "Tout", cat_pharaonic: "Pharaonique", cat_islamic: "Islamique", cat_nature: "Nature", cat_museum: "Musées", my_trip: "Mon voyage", no_favs: "Pas de favoris", ticket_btn: "Prix des billets", category: "Catégorie", price: "Prix", type_for: "Étranger", type_for_stu: "Étudiant Étranger", type_egy: "Égyptien", type_egy_stu: "Étudiant Égyptien", font: "sans-serif" },
+            es: { slogan: "Cuna de la Civilización", start_btn: "Iniciar", app_title: "Antiguo Egipto", settings: "Ajustes", lang_label: "Idioma:", close: "Cerrar", open_time: "Abierto:", weather_now: "Clima:", categories: "Categorías", cat_all: "Todo", cat_pharaonic: "Faraónico", cat_islamic: "Islámico", cat_nature: "Naturaleza", cat_museum: "Museos", my_trip: "Mi viaje", no_favs: "Sin favoritos", ticket_btn: "Precios de entradas", category: "Categoría", price: "Precio", type_for: "Extranjero", type_for_stu: "Estudiante Ext.", type_egy: "Egipcio", type_egy_stu: "Estudiante Eg.", font: "sans-serif" },
+            it: { slogan: "Culla della Civiltà", start_btn: "Inizio", app_title: "Antico Egitto", settings: "Impostazioni", lang_label: "Lingua:", close: "Chiudi", open_time: "Aperto:", weather_now: "Meteo:", categories: "Categorie", cat_all: "Tutto", cat_pharaonic: "Faraonico", cat_islamic: "Islamico", cat_nature: "Natura", cat_museum: "Musei", my_trip: "Il mio viaggio", no_favs: "Nessun preferito", ticket_btn: "Prezzi biglietti", category: "Categoria", price: "Prezzo", type_for: "Straniero", type_for_stu: "Studente Str.", type_egy: "Egiziano", type_egy_stu: "Studente Eg.", font: "sans-serif" },
+            ru: { slogan: "Колыбель цивилизации", start_btn: "Начать", app_title: "Древний Египет", settings: "Настройки", lang_label: "Язык:", close: "Закрыть", open_time: "Открыто:", weather_now: "Погода:", categories: "Категории", cat_all: "Все", cat_pharaonic: "Фараоны", cat_islamic: "Исламский", cat_nature: "Природа", cat_museum: "Музеи", my_trip: "Моя поездка", no_favs: "Нет избранных", ticket_btn: "Цены на билеты", category: "Категория", price: "Цена", type_for: "Иностранец", type_for_stu: "Студент-иностр.", type_egy: "Египтянин", type_egy_stu: "Студент-егип.", font: "sans-serif" },
+            zh: { slogan: "文明的摇篮", start_btn: "开始", app_title: "古埃及", settings: "设置", lang_label: "语言:", close: "关闭", open_time: "开放:", weather_now: "天气:", categories: "类别", cat_all: "全部", cat_pharaonic: "法老", cat_islamic: "伊斯兰", cat_nature: "自然与海滩", cat_museum: "博物馆", my_trip: "我的旅行", no_favs: "没有收藏", ticket_btn: "门票价格", category: "类别", price: "价格", type_for: "外国人", type_for_stu: "外国学生", type_egy: "埃及人", type_egy_stu: "埃及学生", font: "'Noto Sans SC', sans-serif" },
+            ja: { slogan: "文明の揺籃", start_btn: "ツアー開始", app_title: "古代エジプト", settings: "設定", lang_label: "言語:", close: "閉じる", open_time: "開館:", weather_now: "天気:", categories: "カテゴリー", cat_all: "すべて", cat_pharaonic: "ファラオ", cat_islamic: "イスラム", cat_nature: "自然とビーチ", cat_museum: "博物館", my_trip: "私の旅行", no_favs: "お気に入りなし", ticket_btn: "チケット価格", category: "カテゴリー", price: "価格", type_for: "外国人", type_for_stu: "外国人学生", type_egy: "エジプト人", type_egy_stu: "エジプト人学生", font: "'Noto Sans JP', sans-serif" }
+        };
+
+        // === 2. Data with PRICE DETAILS (25 items) ===
+        const locations = [
+            { 
+                id: 1, category: "pharaonic", lat: 29.9792, lng: 31.1342, 
+                images: ["images/giza1.jpg", "images/giza2.jpg", "images/giza3.jpg"],
+                name: { ar: "أهرامات الجيزة", en: "Pyramids of Giza" },
+                desc: { ar: "العجيبة الوحيدة الباقية من العالم القديم.", en: "The last surviving wonder of the ancient world." },
+                prices: { for: 540, forStu: 270, egy: 60, egyStu: 30 }
+            },
+            { 
+                id: 2, category: "pharaonic", lat: 25.7188, lng: 32.6573, 
+                images: ["images/karnak1.jpg", "images/karnak2.jpg", "images/karnak3.jpg"],
+                name: { ar: "معبد الكرنك", en: "Karnak Temple" },
+                desc: { ar: "أكبر دار للعبادة تم بناؤه على وجه الأرض.", en: "The largest religious building ever made." },
+                prices: { for: 450, forStu: 225, egy: 40, egyStu: 20 }
+            },
+            { 
+                id: 3, category: "pharaonic", lat: 22.3372, lng: 31.6258, 
+                images: ["images/abusimbel1.jpg", "images/abusimbel2.jpg", "images/abusimbel3.jpg"],
+                name: { ar: "معبد أبو سمبل", en: "Abu Simbel" },
+                desc: { ar: "معبد رمسيس الثاني العظيم.", en: "Great Temple of Ramesses II." },
+                prices: { for: 600, forStu: 300, egy: 40, egyStu: 20 }
+            },
+            { 
+                id: 4, category: "islamic", lat: 30.0299, lng: 31.2611, 
+                images: ["images/citadel1.jpg", "images/citadel2.jpg", "images/citadel3.jpg"],
+                name: { ar: "قلعة صلاح الدين", en: "Cairo Citadel" },
+                desc: { ar: "حصن إسلامي منيع في القاهرة.", en: "Medieval Islamic fortification." },
+                prices: { for: 450, forStu: 230, egy: 60, egyStu: 30 }
+            },
+            { 
+                id: 5, category: "islamic", lat: 31.2156, lng: 29.885, 
+                images: ["images/qaitbay1.jpg", "images/qaitbay2.jpg", "images/qaitbay3.jpg"],
+                name: { ar: "قلعة قايتباي", en: "Qaitbay Citadel" },
+                desc: { ar: "حصن في الإسكندرية مكان المنارة القديمة.", en: "Fortress on the Pharos site." },
+                prices: { for: 100, forStu: 50, egy: 60, egyStu: 30 }
+            },
+            { 
+                id: 6, category: "nature", lat: 28.5559, lng: 34.5040, 
+                images: ["images/bluehole1.jpg", "images/bluehole2.jpg", "images/bluehole3.jpg"],
+                name: { ar: "الثقب الأزرق", en: "Blue Hole" },
+                desc: { ar: "موقع غوص عالمي في دهب.", en: "World class diving site." },
+                prices: { for: "10 USD", forStu: "5 USD", egy: "100 EGP", egyStu: "50 EGP" }
+            },
+            { 
+                id: 7, category: "nature", lat: 29.2041, lng: 25.5195, 
+                images: ["images/siwa1.jpg", "images/siwa2.jpg", "images/siwa3.jpg"],
+                name: { ar: "واحة سيوة", en: "Siwa Oasis" },
+                desc: { ar: "واحة الجمال والغروب (شالي).", en: "Oasis of beauty (Shali Fortress)." },
+                prices: { for: 50, forStu: 25, egy: 10, egyStu: 5 }
+            },
+            { 
+                id: 8, category: "pharaonic", lat: 24.0253, lng: 32.8877, 
+                images: ["images/philae1.jpg", "images/philae2.jpg", "images/philae3.jpg"],
+                name: { ar: "معبد فيلة", en: "Philae Temple" },
+                desc: { ar: "معبد إيزيس الجميل في أسوان.", en: "Beautiful Temple of Isis." },
+                prices: { for: 450, forStu: 230, egy: 40, egyStu: 20 }
+            },
+            { 
+                id: 9, category: "nature", lat: 27.2579, lng: 33.8116, 
+                images: ["images/hurghada1.jpg", "images/hurghada2.jpg", "images/hurghada3.jpg"],
+                name: { ar: "الغردقة", en: "Hurghada" },
+                desc: { ar: "مدينة سياحية (شواطئ عامة).", en: "Red Sea beach resort (Public Beaches)." },
+                prices: { for: "50 EGP", forStu: "50 EGP", egy: "20 EGP", egyStu: "10 EGP" }
+            },
+            { 
+                id: 10, category: "pharaonic", lat: 25.7402, lng: 32.6014, 
+                images: ["images/valley1.jpg", "images/valley2.jpg", "images/valley3.jpg"],
+                name: { ar: "وادي الملوك", en: "Valley of Kings" },
+                desc: { ar: "مقابر الفراعنة والنبلاء.", en: "Tombs of Pharaohs." },
+                prices: { for: 600, forStu: 300, egy: 60, egyStu: 30 }
+            },
+            { 
+                id: 11, category: "museum", lat: 30.0478, lng: 31.2336, 
+                images: ["images/museum1.jpg", "images/museum2.jpg", "images/museum3.jpg"],
+                name: { ar: "المتحف المصري", en: "Egyptian Museum" },
+                desc: { ar: "يحتوي على أكبر مجموعة من الآثار الفرعونية.", en: "Home to the most extensive collection of pharaonic antiquities." },
+                prices: { for: 300, forStu: 150, egy: 30, egyStu: 10 }
+            },
+            { 
+                id: 12, category: "pharaonic", lat: 25.7000, lng: 32.6398, 
+                images: ["images/luxor1.jpg", "images/luxor2.jpg", "images/luxor3.jpg"],
+                name: { ar: "معبد الأقصر", en: "Luxor Temple" },
+                desc: { ar: "معبد ضخم في وسط مدينة الأقصر.", en: "A large ancient Egyptian temple complex." },
+                prices: { for: 400, forStu: 200, egy: 40, egyStu: 20 }
+            },
+            { 
+                id: 13, category: "islamic", lat: 30.0470, lng: 31.2623, 
+                images: ["images/khan1.jpg", "images/khan2.jpg", "images/khan3.jpg"],
+                name: { ar: "خان الخليلي", en: "Khan el-Khalili" },
+                desc: { ar: "سوق تاريخي عريق في القاهرة القديمة.", en: "Famous bazaar and souq in Cairo." },
+                prices: { for: "Free", forStu: "Free", egy: "Free", egyStu: "Free" }
+            },
+            { 
+                id: 14, category: "nature", lat: 27.7289, lng: 34.2520, 
+                images: ["images/rasmohammed1.jpg", "images/rasmohammed2.jpg", "images/rasmohammed3.jpg"],
+                name: { ar: "محمية رأس محمد", en: "Ras Mohammed" },
+                desc: { ar: "أجمل مناطق الغوص والشعاب المرجانية.", en: "Stunning coral reefs and diving." },
+                prices: { for: "10 USD", forStu: "5 USD", egy: "100 EGP", egyStu: "50 EGP" }
+            },
+            { 
+                id: 15, category: "museum", lat: 28.5555, lng: 33.9760, 
+                images: ["images/catherine1.jpg", "images/catherine2.jpg", "images/catherine3.jpg"],
+                name: { ar: "دير سانت كاترين", en: "St. Catherine" },
+                desc: { ar: "أقدم دير مأهول في العالم في سيناء.", en: "Oldest working monastery in the world." },
+                prices: { for: "Free", forStu: "Free", egy: "Free", egyStu: "Free" }
+            },
+            { 
+                id: 16, category: "nature", lat: 27.2255, lng: 28.0267, 
+                images: ["images/whitedesert1.jpg", "images/whitedesert2.jpg", "images/whitedesert3.jpg"],
+                name: { ar: "الصحراء البيضاء", en: "White Desert" },
+                desc: { ar: "تكوينات صخرية طباشيرية فريدة.", en: "Unique chalk rock formations." },
+                prices: { for: "5 USD", forStu: "2.5 USD", egy: "50 EGP", egyStu: "25 EGP" }
+            },
+            { 
+                id: 17, category: "pharaonic", lat: 29.8710, lng: 31.2163, 
+                images: ["images/saqqara1.jpg", "images/saqqara2.jpg", "images/saqqara3.jpg"],
+                name: { ar: "هرم سقارة", en: "Saqqara" },
+                desc: { ar: "أول هرم بناه المصريون القدماء (زوسر).", en: "Step Pyramid of Djoser, oldest pyramid." },
+                prices: { for: 450, forStu: 230, egy: 60, egyStu: 30 }
+            },
+            { 
+                id: 18, category: "museum", lat: 31.2089, lng: 29.9092, 
+                images: ["images/alexlib1.jpg", "images/alexlib2.jpg", "images/alexlib3.jpg"],
+                name: { ar: "مكتبة الإسكندرية", en: "Bibliotheca Alexandrina" },
+                desc: { ar: "مركز ثقافي وعلمي عالمي.", en: "Major library and cultural center." },
+                prices: { for: 70, forStu: 35, egy: 5, egyStu: 5 }
+            },
+            { 
+                id: 19, category: "pharaonic", lat: 25.7382, lng: 32.6056, 
+                images: ["images/hatshepsut1.jpg", "images/hatshepsut2.jpg", "images/hatshepsut3.jpg"],
+                name: { ar: "معبد حتشبسوت", en: "Hatshepsut Temple" },
+                desc: { ar: "تحفة معمارية في الدير البحري.", en: "Architectural masterpiece at Deir el-Bahari." },
+                prices: { for: 360, forStu: 180, egy: 40, egyStu: 20 }
+            },
+            { 
+                id: 20, category: "pharaonic", lat: 24.4523, lng: 32.9284, 
+                images: ["images/komombo1.jpg", "images/komombo2.jpg", "images/komombo3.jpg"],
+                name: { ar: "معبد كوم أمبو", en: "Kom Ombo" },
+                desc: { ar: "معبد مزدوج للإلهين سوبك وحورس.", en: "Double temple for Sobek and Horus." },
+                prices: { for: 300, forStu: 150, egy: 40, egyStu: 20 }
+            },
+            { 
+                id: 21, category: "pharaonic", lat: 24.9781, lng: 32.8737, 
+                images: ["images/edfu1.jpg", "images/edfu2.jpg", "images/edfu3.jpg"],
+                name: { ar: "معبد إدفو", en: "Edfu Temple" },
+                desc: { ar: "أكثر المعابد حفظاً في مصر.", en: "Best preserved temple in Egypt." },
+                prices: { for: 350, forStu: 175, egy: 40, egyStu: 20 }
+            },
+            { 
+                id: 22, category: "museum", lat: 30.0869, lng: 31.3302, 
+                images: ["images/baron1.jpg", "images/baron2.jpg", "images/baron3.jpg"],
+                name: { ar: "قصر البارون", en: "Baron Palace" },
+                desc: { ar: "تحفة معمارية على الطراز الهندي.", en: "Hindu-style architectural masterpiece." },
+                prices: { for: 150, forStu: 75, egy: 60, egyStu: 30 }
+            },
+            { 
+                id: 23, category: "nature", lat: 25.0676, lng: 34.8790, 
+                images: ["images/marsa1.jpg", "images/marsa2.jpg", "images/marsa3.jpg"],
+                name: { ar: "مرسى علم", en: "Marsa Alam" },
+                desc: { ar: "شواطئ بكر وحياة بحرية نادرة.", en: "Pristine beaches and rare marine life." },
+                prices: { for: "Free", forStu: "Free", egy: "Free", egyStu: "Free" }
+            },
+            { 
+                id: 24, category: "pharaonic", lat: 26.1425, lng: 32.6703, 
+                images: ["images/dendera1.jpg", "images/dendera2.jpg", "images/dendera3.jpg"],
+                name: { ar: "معبد دندرة", en: "Dendera Temple" },
+                desc: { ar: "معبد الإلهة حتحور وألوانه الرائعة.", en: "Temple of Hathor with vivid colors." },
+                prices: { for: 250, forStu: 125, egy: 40, egyStu: 20 }
+            },
+            { 
+                id: 25, category: "museum", lat: 24.0888, lng: 32.8872, 
+                images: ["images/nubian1.jpg", "images/nubian2.jpg", "images/nubian3.jpg"],
+                name: { ar: "متحف النوبة", en: "Nubian Museum" },
+                desc: { ar: "يعرض تاريخ وثقافة وآثار النوبة.", en: "Showcases history and culture of Nubia." },
+                prices: { for: 200, forStu: 100, egy: 30, egyStu: 15 }
+            }
+        ];
+
+        // === 3. Logic ===
+        let map;
+        let markers = [];
+        let currentLang = 'ar';
+        let activeLocation = null;
+        let favorites = JSON.parse(localStorage.getItem('egyptTourFavs')) || [];
+
+        function startApp() {
+            const audio = document.getElementById('bg-music');
+            audio.volume = 0.5;
+            audio.play().catch(() => console.log("Audio needs interaction"));
+            
+            document.getElementById('splash').style.opacity = 0;
+            setTimeout(() => { 
+                document.getElementById('splash').remove(); 
+                initMap();
+                renderFavorites();
+            }, 1000);
+        }
+
+        function initMap() {
+            map = L.map('map', {
+                center: [27.0, 30.5],
+                zoom: 6,
+                minZoom: 5,
+                maxBounds: [[21.0, 24.0], [32.5, 37.0]],
+                zoomControl: false
+            });
+
+            // Changed to Voyager for clearer map (no filters in CSS)
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap',
+                maxZoom: 18
+            }).addTo(map);
+
+            renderMarkers(locations);
+
+            // Close panel on map click
+            map.on('click', () => {
+                closePanel();
+            });
+        }
+
+        function renderMarkers(list) {
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+
+            list.forEach(loc => {
+                const icon = L.divIcon({
+                    className: 'custom-marker',
+                    html: `<i class="fas fa-map-marker-alt marker-pin cat-${loc.category}"></i>`,
+                    iconSize: [30, 42],
+                    iconAnchor: [15, 42]
+                });
+
+                const marker = L.marker([loc.lat, loc.lng], {icon: icon}).addTo(map);
+                marker.on('click', (e) => {
+                    L.DomEvent.stopPropagation(e); // Stop map click event
+                    activeLocation = loc;
+                    openDetails(loc);
+                    map.flyTo([loc.lat, loc.lng], 9, { duration: 1.5 });
+                });
+                marker.locData = loc;
+                markers.push(marker);
+            });
+        }
+
+        function toggleFilterMenu() {
+            document.getElementById('filter-menu').classList.toggle('active');
+            document.getElementById('fav-menu').classList.remove('active');
+        }
+
+        function filterMap(category, btn) {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            if(btn) btn.classList.add('active');
+
+            if (category === 'all') {
+                renderMarkers(locations);
+            } else {
+                const filtered = locations.filter(l => l.category === category);
+                renderMarkers(filtered);
+            }
+            if(window.innerWidth < 600) toggleFilterMenu();
+        }
+
+        function toggleFavMenu() {
+            document.getElementById('fav-menu').classList.toggle('active');
+            document.getElementById('filter-menu').classList.remove('active');
+        }
+
+        function toggleFavorite() {
+            if(!activeLocation) return;
+            const idx = favorites.indexOf(activeLocation.id);
+            const btn = document.getElementById('fav-btn');
+            
+            if(idx > -1) {
+                favorites.splice(idx, 1);
+                btn.classList.remove('is-fav');
+            } else {
+                favorites.push(activeLocation.id);
+                btn.classList.add('is-fav');
+            }
+            localStorage.setItem('egyptTourFavs', JSON.stringify(favorites));
+            renderFavorites();
+        }
+
+        function renderFavorites() {
+            const list = document.getElementById('fav-list');
+            const noFav = document.getElementById('no-favs');
+            list.innerHTML = '';
+
+            if(favorites.length === 0) {
+                noFav.style.display = 'block';
+            } else {
+                noFav.style.display = 'none';
+                favorites.forEach(id => {
+                    const loc = locations.find(l => l.id === id);
+                    if(loc) {
+                        const div = document.createElement('div');
+                        div.className = 'fav-item';
+                        div.innerHTML = `<span>${getSafeText(loc.name)}</span> <i class="fas fa-trash remove-fav" onclick="removeFav(${id}, event)"></i>`;
+                        div.onclick = (e) => {
+                            if(e.target.classList.contains('remove-fav')) return;
+                            activeLocation = loc;
+                            openDetails(loc);
+                            map.flyTo([loc.lat, loc.lng], 10);
+                            toggleFavMenu();
+                        };
+                        list.appendChild(div);
+                    }
+                });
+            }
+        }
+
+        function removeFav(id, e) {
+            e.stopPropagation();
+            favorites = favorites.filter(f => f !== id);
+            localStorage.setItem('egyptTourFavs', JSON.stringify(favorites));
+            renderFavorites();
+            if(activeLocation && activeLocation.id === id) {
+                document.getElementById('fav-btn').classList.remove('is-fav');
+            }
+        }
+        
+        // --- Navigation Feature ---
+        function openGoogleMaps() {
+            if(!activeLocation) return;
+            const url = `https://www.google.com/maps/dir/?api=1&destination=${activeLocation.lat},${activeLocation.lng}`;
+            window.open(url, '_blank');
+        }
+
+        async function fetchWeather(lat, lng) {
+            const tempEl = document.getElementById('weather-temp');
+            const iconEl = document.getElementById('weather-icon');
+            tempEl.innerText = "...";
+            
+            try {
+                const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current_weather=true`);
+                const data = await res.json();
+                const temp = data.current_weather.temperature;
+                const code = data.current_weather.weathercode;
+                
+                tempEl.innerText = `${temp}°C`;
+                
+                if(code <= 3) iconEl.className = "fas fa-sun";
+                else if(code <= 48) iconEl.className = "fas fa-cloud-sun";
+                else if(code <= 67) iconEl.className = "fas fa-cloud-rain";
+                else iconEl.className = "fas fa-bolt";
+                
+            } catch(e) {
+                tempEl.innerText = "N/A";
+            }
+        }
+
+        function getSafeText(obj) {
+            if (!obj) return "";
+            return obj[currentLang] || obj['en'] || "Text Unavailable";
+        }
+
+        function openDetails(loc) {
+            const panel = document.getElementById('details-panel');
+            const t = i18n[currentLang] || i18n['en'];
+            
+            document.getElementById('panel-title').innerText = getSafeText(loc.name);
+            document.getElementById('panel-desc').innerText = getSafeText(loc.desc);
+            
+            // Generate Ticket Table
+            const tbody = document.getElementById('ticket-table-body');
+            tbody.innerHTML = `
+                <tr><td>${t.type_for}</td><td>${formatPrice(loc.prices.for)}</td></tr>
+                <tr><td>${t.type_for_stu}</td><td>${formatPrice(loc.prices.forStu)}</td></tr>
+                <tr><td>${t.type_egy}</td><td>${formatPrice(loc.prices.egy)}</td></tr>
+                <tr><td>${t.type_egy_stu}</td><td>${formatPrice(loc.prices.egyStu)}</td></tr>
+            `;
+            // Reset visibility
+            document.getElementById('ticket-details-box').style.display = 'none';
+            document.querySelector('.ticket-btn i.fa-chevron-down').style.transform = 'rotate(0deg)';
+
+            const favBtn = document.getElementById('fav-btn');
+            if(favorites.includes(loc.id)) favBtn.classList.add('is-fav');
+            else favBtn.classList.remove('is-fav');
+
+            fetchWeather(loc.lat, loc.lng);
+
+            if(loc.images && loc.images.length > 0) {
+                document.getElementById('panel-img').src = loc.images[0];
+            }
+
+            const gallery = document.getElementById('panel-gallery');
+            gallery.innerHTML = '';
+            if(loc.images) {
+                loc.images.forEach(imgSrc => {
+                    const img = document.createElement('img');
+                    img.src = imgSrc;
+                    img.onclick = () => document.getElementById('panel-img').src = imgSrc;
+                    gallery.appendChild(img);
+                });
+            }
+            panel.classList.add('active');
+        }
+
+        function formatPrice(val) {
+            if(typeof val === 'number') return val + ' EGP';
+            return val;
+        }
+
+        function toggleTicketDetails() {
+            const box = document.getElementById('ticket-details-box');
+            const icon = document.querySelector('.ticket-btn i.fa-chevron-down');
+            
+            if (box.style.display === 'block') {
+                box.style.display = 'none';
+                icon.style.transform = 'rotate(0deg)';
+            } else {
+                box.style.display = 'block';
+                icon.style.transform = 'rotate(180deg)';
+            }
+        }
+
+        function closePanel() {
+            document.getElementById('details-panel').classList.remove('active');
+            activeLocation = null;
+            map.flyTo([27.0, 30.5], 6);
+        }
+
+        function toggleSettings() {
+            const m = document.getElementById('settings-modal');
+            m.style.display = m.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function toggleTheme() { document.body.classList.toggle('dark-mode'); }
+        function toggleMusic() { 
+            const a = document.getElementById('bg-music'); 
+            if(a.paused) a.play(); else a.pause(); 
+        }
+
+        function changeLang(lang) {
+            currentLang = lang;
+            const t = i18n[lang] || i18n['en']; 
+            
+            const dir = (lang === 'ar') ? 'rtl' : 'ltr';
+            document.documentElement.dir = dir;
+            document.documentElement.lang = lang;
+            document.documentElement.style.setProperty('--title-font', t.font);
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if(t[key]) el.innerText = t[key];
+            });
+
+            renderFavorites();
+            if(activeLocation) openDetails(activeLocation);
+            document.getElementById('settings-modal').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
